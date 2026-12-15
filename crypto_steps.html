@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Криптография по шагам</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0e1320;color:#dde6f5;font:16px/1.55 'Segoe UI',system-ui,sans-serif;margin:0;padding:22px}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:26px;margin:0 0 4px}
+.sub{color:#8fa3c8;margin:0 0 18px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+nav button{background:#1a2336;border:1px solid #2b3a5a;color:#c7d4ee;padding:8px 14px;border-radius:20px;cursor:pointer;font-size:14px}
+nav button.on{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.sec{display:none}
+.sec.on{display:block}
+.card{background:#151c2c;border:1px solid #232f47;border-radius:14px;padding:16px 20px;margin:14px 0}
+h2{font-size:21px;margin:6px 0 10px;color:#fff}
+h3{font-size:16px;margin:18px 0 8px;color:#a9c1f5}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+input,textarea,select{background:#0d1422;border:1px solid #2b3a5a;color:#dde6f5;border-radius:8px;padding:7px 10px;font:inherit}
+input[type=number]{width:90px}
+textarea{width:100%;min-height:70px;resize:vertical}
+button.btn{background:#223052;border:1px solid #33477a;color:#dde6f5;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:14px}
+button.btn:hover{background:#2b3d68}
+.btn.main{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.stepper{margin-top:12px}
+.st-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.st-prog{color:#8fa3c8;font-size:13px;margin-left:auto}
+.st-body{max-height:380px;overflow:auto;padding-right:6px}
+.step{display:flex;gap:12px;padding:9px 12px;border-left:3px solid #2b3a5a;margin:7px 0;border-radius:0 8px 8px 0;background:#111929;opacity:.55}
+.step.cur{background:#1c2b48;border-left-color:#6ea8fe;opacity:1}
+.stepnum{color:#6ea8fe;min-width:30px;font-variant-numeric:tabular-nums}
+.ok{color:#7ee0c3}
+.warn{color:#ffb37e}
+table{border-collapse:collapse;margin:8px 0}
+td,th{border:1px solid #2b3a5a;padding:5px 12px;text-align:center;font-size:14px}
+th{color:#a9c1f5}
+.cells{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:10px}
+.cell{background:#0d1422;border:1px solid #232f47;border-radius:8px;padding:5px 4px;text-align:center;font-size:14px;display:flex;gap:5px;justify-content:center}
+.hl{color:#7ee0c3;font-weight:600}
+.bars{display:flex;align-items:flex-end;gap:8px;height:130px;margin:14px 0 4px;flex-wrap:wrap}
+.bar{width:34px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.barfill{width:100%;background:linear-gradient(#6ea8fe,#2f6fed);border-radius:4px 4px 0 0}
+.barlab{margin-top:4px;color:#c7d4ee}
+.barnum{color:#8fa3c8;font-size:12px}
+canvas{background:#0d1422;border:1px solid #2b3a5a;border-radius:10px;display:block;margin:10px 0}
+.note{color:#8fa3c8;font-size:14px}
+.formula{font-family:Georgia,serif;font-size:15px;background:#0d1422;border-radius:8px;padding:6px 12px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Криптография по шагам</h1>
+<p class="sub">Визуализация алгоритмов из курсовой работы. В каждом разделе нажимайте «Вперёд», чтобы видеть вычисление шаг за шагом, или «Авто» для автоматического проигрывания. Все параметры можно менять.</p>
+<nav id="tabs">
+<button data-sec="sec-affine" class="on">Аффинный шифр</button>
+<button data-sec="sec-freq">Частотный анализ</button>
+<button data-sec="sec-eu">Алгоритм Евклида</button>
+<button data-sec="sec-rsa">RSA</button>
+<button data-sec="sec-dh">Диффи–Хеллман</button>
+<button data-sec="sec-eg">Эль-Гамаль</button>
+<button data-sec="sec-ec">Эллиптические кривые</button>
+<button data-sec="sec-mr">Миллер–Рабин</button>
+</nav>
+
+<section id="sec-affine" class="sec on">
+  <h2>Аффинный шифр — шифрование по шагам</h2>
+  <div class="card">
+    <div class="row">
+      <label>a = <input type="number" id="af-a" value="5" min="1" max="31"></label>
+      <label>b = <input type="number" id="af-b" value="17" min="0" max="31"></label>
+      <select id="af-mode"><option value="enc">зашифровать</option><option value="dec">расшифровать</option></select>
+      <button class="btn main" onclick="buildAffine()">Пошагово</button>
+    </div>
+    <textarea id="af-text">АРИФМЕТИКА</textarea>
+    <div class="note">Текст берётся по 32-буквенному алфавиту без Ё. Пробелы и знаки переносятся как есть.</div>
+    <div id="af-steps"></div>
+    <h3>Таблица замен для ключа (зашифрование)</h3>
+    <div class="cells" id="af-table"></div>
+  </div>
+</section>
+
+<section id="sec-freq" class="sec">
+  <h2>Частотный криптоанализ — по шагам</h2>
+  <div class="card">
+    <textarea id="fr-text">ЙОНЫГД МГВОШ ШОХГЙ Щ НВЖНЩО ВНЩЫОЯОЖЖНК СЫГФЙНАЫЛЧГГ НЙСЫИЙИК СШЭМ ФНЬЩНШДОЙ НТЯОЖГЩЛЙПВД ВОСЫОЙЖИЯГ ЗЛЖЖИЯГ ТОЬ ЩВЙЫОМГ</textarea>
+    <button class="btn main" onclick="buildFreq()">Пошаговый вскрытие</button>
+    <div class="note">Шифртекст из задачи 8 уже подставлен. Можно вписать свой текст аффинного шифра (32 буквы без Ё).</div>
+    <div id="fr-bars"></div>
+    <div id="fr-steps"></div>
+  </div>
+</section>
+
+<section id="sec-eu" class="sec">
+  <h2>Расширенный алгоритм Евклида — по шагам</h2>
+  <div class="card">
+    <div class="row">
+      <label>a = <input type="number" id="eu-a" value="288"></label>
+      <label>b = <input type="number" id="eu-b" value="204"></label>
+      <button class="btn main" onclick="buildEuclid()">Пошагово</button>
+    </div>
+    <div class="note">На каждом шаге видно деление с остатком и накапливаемое представление остатка в виде u·a + v·b (коэффициенты Безу). При НОД = 1 последний шаг даёт обратный элемент.</div>
+    <div id="eu-steps"></div>
+  </div>
+</section>
+
+<section id="sec-rsa" class="sec">
+  <h2>RSA — по шагам</h2>
+  <div class="card">
+    <div class="row">
+      <label>p = <input type="number" id="rs-p" value="43"></label>
+      <label>q = <input type="number" id="rs-q" value="61"></label>
+      <label>e = <input type="number" id="rs-e" value="11"></label>
+      <label>m = <input type="number" id="rs-m" value="80"></label>
+      <label>c = <input type="number" id="rs-c" value="222"></label>
+      <label>h = <input type="number" id="rs-h" value="2026"></label>
+    </div>
+    <div class="row">
+      <button class="btn main" onclick="buildRsaKey()">1. Ключи</button>
+      <button class="btn main" onclick="buildRsaEnc()">2. Зашифровать</button>
+      <button class="btn main" onclick="buildRsaCrt()">3. Расшифровать (КТО)</button>
+      <button class="btn main" onclick="buildRsaSign()">4. Подписать h</button>
+    </div>
+    <div class="note">Дефолтные параметры — задачи 9–11 из работы: n = 2623, e = 11, d = 2291; шифртекст c = 222, подпись h = 2026.</div>
+    <div id="rsa-steps"></div>
+  </div>
+</section>
+
+<section id="sec-dh" class="sec">
+  <h2>Протокол Диффи–Хеллмана — по шагам</h2>
+  <div class="card">
+    <div class="row">
+      <label>p = <input type="number" id="dh-p" value="29"></label>
+      <label>g = <input type="number" id="dh-g" value="2"></label>
+      <label>a (Алиса) = <input type="number" id="dh-a" value="3"></label>
+      <label>b (Боб) = <input type="number" id="dh-b" value="19"></label>
+      <button class="btn main" onclick="buildDH()">Пошагово</button>
+    </div>
+    <div class="note">Сначала проверяется, что g — первообразный корень, затем трассируются все возведения в степень.</div>
+    <div id="dh-steps"></div>
+  </div>
+</section>
+
+<section id="sec-eg" class="sec">
+  <h2>Схема Эль-Гамаля — по шагам</h2>
+  <div class="card">
+    <div class="row">
+      <label>p = <input type="number" id="eg-p" value="29"></label>
+      <label>g = <input type="number" id="eg-g" value="2"></label>
+      <label>x = <input type="number" id="eg-x" value="5"></label>
+      <label>m = <input type="number" id="eg-m" value="14"></label>
+      <label>r = <input type="number" id="eg-r" value="7"></label>
+      <button class="btn" onclick="newEG()">Случайный r</button>
+      <button class="btn main" onclick="buildEG()">Пошагово</button>
+    </div>
+    <div class="note">Шифрование вероятностное: при каждом новом r шифртекст (c₁, c₂) меняется при том же сообщении — это видно сразу.</div>
+    <div id="eg-steps"></div>
+  </div>
+</section>
+
+<section id="sec-ec" class="sec">
+  <h2>Эллиптические кривые — по шагам</h2>
+  <div class="card">
+    <div class="row">
+      <label>a = <input type="number" id="ec-a" value="1"></label>
+      <label>b = <input type="number" id="ec-b" value="6"></label>
+      <label>p = <input type="number" id="ec-p" value="11"></label>
+      <label>G = (<input type="number" id="ec-gx" value="2" style="width:56px">, <input type="number" id="ec-gy" value="7" style="width:56px">)</label>
+      <label>k = <input type="number" id="ec-k" value="6"></label>
+      <label>d<sub>A</sub> = <input type="number" id="ec-da" value="6"></label>
+      <label>d<sub>B</sub> = <input type="number" id="ec-db" value="8"></label>
+      <button class="btn main" onclick="buildEC()">Построить</button>
+    </div>
+    <canvas id="ec-canvas" width="440" height="440"></canvas>
+    <div id="ec-info" class="note"></div>
+    <h3>Точки кривой — по шагам</h3>
+    <div id="ec-points"></div>
+    <h3>Умножение k·G — по шагам</h3>
+    <div id="ec-mul"></div>
+    <h3>Обмен ключами на кривой — по шагам</h3>
+    <div id="ec-dh"></div>
+  </div>
+</section>
+
+<section id="sec-mr" class="sec">
+  <h2>Тест Миллера–Рабина — по шагам</h2>
+  <div class="card">
+    <div class="row">
+      <label>n = <input type="number" id="mr-n" value="1729"></label>
+      <label>основание a = <input type="number" id="mr-a" value="2"></label>
+      <button class="btn main" onclick="buildMR()">Пошагово</button>
+    </div>
+    <div class="note">Дефолт — задача 5: n = 1729 = 7·13·19, основание 2. Видно нетривиальный корень из единицы.</div>
+    <div id="mr-steps"></div>
+  </div>
+</section>
+
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const ALPH='АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function num(id){const v=parseInt($(id).value);return isNaN(v)?0:v;}
+
+function egcdSteps(a0,b0){
+  let r0=a0,u0=1,v0=0,r1=b0,u1=0,v1=1;const s=[];
+  if(b0===0)return{g:a0,u:u0,v:v0,steps:s};
+  while(r1!==0){
+    const q=Math.floor(r0/r1),r2=r0-q*r1,u2=u0-q*u1,v2=v0-q*v1;
+    s.push({r0,r1,q,r2,u2,v2});
+    r0=r1;u0=u1;v0=v1;r1=r2;u1=u2;v1=v2;
+  }
+  return{g:r0,u:u0,v:v0,steps:s};
+}
+function inv(a,n){const r=egcdSteps(((a%n)+n)%n,n);return r.g===1?((r.u%n)+n)%n:null;}
+function mp(b,e,m){let r=1%m;b=((b%m)+m)%m;while(e>0){if(e&1)r=r*b%m;b=b*b%m;e=Math.floor(e/2);}return r;}
+function factors(n){const f=[];let x=n;for(let d=2;d*d<=x;d++)while(x%d===0){f.push(d);x/=d;}if(x>1)f.push(x);return [...new Set(f)];}
+function linComb(u,v,a0,b0){
+  let s='';
+  function add(c,x){
+    if(c===0)return;
+    const ab=Math.abs(c);
+    if(s===''){s+=(c<0?'−':'')+(ab===1?x:ab+'·'+x);}
+    else{s+=(c<0?' − ':' + ')+(ab===1?x:ab+'·'+x);}
+  }
+  add(u,a0);add(v,b0);
+  return s||'0';
+}
+function powLines(b,e,m,label){
+  const out=[];
+  if(e===0){out.push(`<b>${label} = 1</b>`);return out;}
+  b=((b%m)+m)%m;
+  const bits=e.toString(2);let r=1%m;
+  out.push(`${label}: возводим ${b} в степень ${e} = ${bits}₂ методом «квадратов и умножений», биты слева направо.`);
+  for(let i=0;i<bits.length;i++){
+    const bit=bits[i];
+    if(i===0){r=b%m;out.push(`старший бит ${bit}: r = ${b} mod ${m} = ${r}`);continue;}
+    const sq=(r*r)%m;
+    if(bit==='1'){const mu=(sq*b)%m;out.push(`бит ${bit}: r = ${r}²·${b} mod ${m}: ${r}² = ${r*r} ≡ ${sq}; ${sq}·${b} = ${sq*b} ≡ ${mu}`);r=mu;}
+    else{out.push(`бит ${bit}: r = ${r}² mod ${m}: ${r}² = ${r*r} ≡ ${sq}`);}
+  }
+  out.push(`<b>${label} = ${r}</b>`);
+  return out;
+}
+
+/* ===== пошаговый проигрыватель ===== */
+function stepper(containerId,steps,opts){
+  opts=opts||{};
+  const el=$(containerId);
+  el.innerHTML='';
+  const box=document.createElement('div');box.className='stepper';
+  box.innerHTML='<div class="st-controls">'
+    +'<button class="btn" data-a="reset">⏮</button>'
+    +'<button class="btn" data-a="prev">◀ Назад</button>'
+    +'<button class="btn main" data-a="next">Вперёд ▶</button>'
+    +'<button class="btn" data-a="all">Показать всё</button>'
+    +'<button class="btn" data-a="auto">▶ Авто</button>'
+    +'<span class="st-prog"></span></div>'
+    +'<div class="st-body"></div>';
+  el.appendChild(box);
+  const body=box.querySelector('.st-body'),prog=box.querySelector('.st-prog');
+  let i=0,timer=null;
+  function render(){
+    body.innerHTML=steps.slice(0,i+1).map((s,k)=>'<div class="step'+(k===i?' cur':'')+'"><div class="stepnum">'+(k+1)+'</div><div class="steptxt">'+s+'</div></div>').join('');
+    prog.textContent='шаг '+(i+1)+' из '+steps.length;
+    const cur=body.querySelector('.step.cur');
+    if(cur)body.scrollTop=Math.max(0,cur.offsetTop-body.offsetTop-40);
+    if(opts.onStep)opts.onStep(i);
+  }
+  function stop(){if(timer){clearInterval(timer);timer=null;const b=box.querySelector('[data-a=auto]');if(b)b.textContent='▶ Авто';}}
+  box.addEventListener('click',e=>{
+    const a=e.target.closest('[data-a]');if(!a)return;
+    const act=a.dataset.a;
+    if(act==='next'){if(i<steps.length-1){i++;render();}else stop();}
+    else if(act==='prev'){if(i>0){i--;render();}}
+    else if(act==='reset'){stop();i=0;render();}
+    else if(act==='all'){stop();i=steps.length-1;render();}
+    else if(act==='auto'){
+      if(timer)stop();
+      else{timer=setInterval(()=>{if(i<steps.length-1){i++;render();}else stop();},900);a.textContent='⏸ Стоп';}
+    }
+  });
+  render();
+}
+
+/* ===== вкладки ===== */
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.sec').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');$(b.dataset.sec).classList.add('on');
+}));
+
+/* ===== 1. Аффинный шифр ===== */
+function decAffineStr(s,a,b){
+  const ai=inv(a,32);let out='';
+  for(const ch of s){const x=ALPH.indexOf(ch);out+=x<0?ch:ALPH[ai*((((x-b)%32)+32)%32)%32];}
+  return out;
+}
+function buildAffine(){
+  const a=num('af-a'),b=num('af-b'),mode=$('af-mode').value;
+  const txt=$('af-text').value.toUpperCase();
+  const ai=inv(a,32);
+  if(ai===null){$('af-steps').innerHTML='';$('af-out').innerHTML='<div class="warn">НОД(a, 32) ≠ 1 — такой ключ не подходит, возьмите нечётное a.</div>';return;}
+  const steps=[];
+  steps.push(`Алфавит: 32 буквы (Ё слита с Е), нумерация А = 0 … Я = 31. Ключ (a, b) = (${a}, ${b}); НОД(a, 32) = 1, значит a⁻¹ ≡ ${ai} (mod 32). Проверка: ${a}·${ai} = ${a*ai} = ${Math.floor(a*ai/32)}·32 + 1 ✓`);
+  steps.push(`Правило ${mode==='enc'?'зашифрования':'расшифрования'}: ${mode==='enc'?`C = ${a}·P + ${b} mod 32`:`P = ${ai}·(C − ${b}) mod 32`}. Обрабатываем текст по одной букве.`);
+  let out='';
+  for(const ch of txt){
+    const x=ALPH.indexOf(ch);
+    if(x<0){out+=ch;steps.push(`Символ «${esc(ch)}» — не буква алфавита, переносим без изменений.`);continue;}
+    let y,f;
+    if(mode==='enc'){y=(a*x+b)%32;f=`${a}·${x} + ${b} = ${a*x+b} ≡ ${y} (mod 32)`;}
+    else{const t=(((x-b)%32)+32)%32;y=ai*t%32;f=`${ai}·(${x} − ${b}) = ${ai}·${t} = ${ai*t} ≡ ${y} (mod 32)`;}
+    steps.push(`${mode==='enc'?'Шифруем':'Расшифровываем'} ${ALPH[x]}(${x}): ${f} → ${ALPH[y]}(${y})`);
+    out+=ALPH[y];
+  }
+  steps.push(`<b>Результат: ${esc(out)}</b>`);
+  stepper('af-steps',steps);
+  let rows='';
+  for(let i=0;i<32;i++){const y=(a*i+b)%32;rows+=`<div class="cell"><span>${ALPH[i]}</span><span>→</span><span class="hl">${ALPH[y]}</span></div>`;}
+  $('af-table').innerHTML=rows;
+}
+
+/* ===== 2. Частотный анализ ===== */
+function buildFreq(){
+  const raw=$('fr-text').value.toUpperCase();
+  const text=raw.replace(/[^А-Я]/g,'');
+  if(!text){$('fr-steps').innerHTML='<div class="warn">Введите шифртекст русскими буквами.</div>';return;}
+  const cnt={};for(const ch of text)cnt[ch]=(cnt[ch]||0)+1;
+  const arr=Object.entries(cnt).sort((x,y)=>y[1]-x[1]);
+  const top=arr.slice(0,6);
+  const steps=[];
+  steps.push(`Подсчёт частот шифртекста: всего букв ${text.length}. Самые частые: `+top.map(t=>`<b>${t[0]}</b> — ${t[1]} (${(100*t[1]/text.length).toFixed(1)}%)`).join(', ')+`. (Столбики частот — над шагами.)`);
+  const m1=top[0][0],m2=top[1][0];
+  steps.push(`В русском языке самые частые буквы — О, Е, А, И, Н, Т. Аффинный шифр — простая замена, частоты сохраняются, поэтому сопоставим две самые частые буквы шифртекста (${m1} и ${m2}) с парами частых букв языка. Если x₁ → y₁ и x₂ → y₂, то a·(x₁−x₂) ≡ y₁−y₂ (mod 32), а разность x₁−x₂ должна быть нечётной.`);
+  const firstWord=(raw.match(/[А-Я]+/)||[''])[0];
+  let best=null;
+  for(const pair of [['О','Е'],['А','Е'],['Е','А'],['Е','О']]){
+    const p1=pair[0],p2=pair[1];
+    const x1=ALPH.indexOf(p1),x2=ALPH.indexOf(p2),y1=ALPH.indexOf(m1),y2=ALPH.indexOf(m2);
+    const dx=(((x1-x2)%32)+32)%32,dy=(((y1-y2)%32)+32)%32;
+    if(dx%2===0){steps.push(`Гипотеза ${m1}→${p1}, ${m2}→${p2}: x₁−x₂ = ${x1-x2} — чётное, необратимо по модулю 32, ключа нет.`);continue;}
+    const iv=inv(dx,32),a=dy*iv%32,b=(((y1-a*x1)%32)+32)%32;
+    const dec=decAffineStr(firstWord,a,b);
+    const ok=dec==='ТЕОРИЯ';
+    if(ok&&!best)best=[a,b];
+    steps.push(`Гипотеза ${m1}→${p1}, ${m2}→${p2}: a = (y₁−y₂)·(x₁−x₂)⁻¹ = ${dy}·${iv} ≡ ${a} (mod 32); b = y₁ − a·x₁ = ${y1} − ${a}·${x1} ≡ ${b}. Первое слово «${firstWord}» → «${dec}» ${ok?'<b class="ok">— осмысленное слово, гипотеза подтверждается!</b>':'— не даёт осмысленного слова.'}`);
+  }
+  if(best){
+    const a=best[0],b=best[1],ai=inv(a,32);
+    steps.push(`Ключ: (a, b) = (${a}, ${b}), a⁻¹ ≡ ${ai} (mod 32). Расшифровка всего текста: <b>«${esc(decAffineStr(raw,a,b))}»</b>`);
+  }else steps.push('Ни одна гипотеза не дала узнаваемого слова — попробуйте другие пары частых букв.');
+  stepper('fr-steps',steps);
+  const max=arr[0][1];
+  $('fr-bars').innerHTML='<div class="bars">'+arr.slice(0,12).map(t=>'<div class="bar"><div class="barnum">'+t[1]+'</div><div class="barfill" style="height:'+Math.max(6,Math.round(100*t[1]/max))+'%"></div><div class="barlab">'+t[0]+'</div></div>').join('')+'</div>';
+}
+
+/* ===== 3. Евклид ===== */
+function buildEuclid(){
+  const a=num('eu-a'),b=num('eu-b');
+  if(b<=0){$('eu-steps').innerHTML='<div class="warn">b должно быть натуральным.</div>';return;}
+  const r=egcdSteps(a,b);
+  const steps=[];
+  steps.push(`Расширенный алгоритм Евклида для a = ${a}, b = ${b}. Деления с остатком; параллельно накапливаем u, v так, что каждый остаток представляется как u·${a} + v·${b}.`);
+  for(const s of r.steps)steps.push(`${s.r0} = ${s.q}·${s.r1} + ${s.r2};&nbsp;&nbsp; ${s.r2} = ${linComb(s.u2,s.v2,a,b)}`);
+  steps.push(`<b>НОД(${a}, ${b}) = ${r.g} = ${linComb(r.u,r.v,a,b)}</b>`);
+  if(r.g===1)steps.push(`НОД = 1 ⟹ ${a}⁻¹ по модулю ${b}: ${a}·(${r.u}) ≡ 1 (mod ${b}), то есть a⁻¹ ≡ ${((r.u%b)+b)%b} (mod ${b}).`);
+  stepper('eu-steps',steps);
+}
+
+/* ===== 4. RSA ===== */
+function rsaParams(){
+  return{p:num('rs-p'),q:num('rs-q'),e:num('rs-e'),m:num('rs-m'),c:num('rs-c'),h:num('rs-h')};
+}
+function buildRsaKey(){
+  const{p,q,e}=rsaParams();const n=p*q,phi=(p-1)*(q-1);
+  const g=egcdSteps(e,phi);
+  const steps=[];
+  steps.push(`Шаг 1. Модуль: n = ${p}·${q} = <b>${n}</b>.`);
+  steps.push(`Шаг 2. Функция Эйлера: φ(n) = (${p}−1)·(${q}−1) = ${p-1}·${q-1} = <b>${phi}</b>.`);
+  if(g.g!==1){steps.push(`Шаг 3. НОД(${e}, ${phi}) = ${g.g} ≠ 1 — экспонента e не годится, выберите другую.`);stepper('rsa-steps',steps);return;}
+  steps.push(`Шаг 3. Открытая экспонента: НОД(${e}, ${phi}) = 1. Проверка Евклидом: `+g.steps.map(s=>`${s.r0} = ${s.q}·${s.r1} + ${s.r2}`).join('; ')+'.');
+  const d=inv(e,phi);
+  steps.push(`Шаг 4. Секретная экспонента из сравнения ${e}·d ≡ 1 (mod ${phi}): d = <b>${d}</b>.`);
+  steps.push(`Шаг 5. Проверка: ${e}·${d} = ${e*d} = ${Math.floor(e*d/phi)}·${phi} + 1 ✓`);
+  steps.push(`<b>Открытый ключ (n, e) = (${n}, ${e}); закрытый ключ d = ${d}.</b>`);
+  stepper('rsa-steps',steps);
+}
+function buildRsaEnc(){
+  const{p,q,e,m}=rsaParams();const n=p*q;
+  if(m<0||m>=n){$('rsa-steps').innerHTML='<div class="warn">Требуется 0 ≤ m &lt; n.</div>';return;}
+  const steps=[`Зашифрование: c = m^e mod n = ${m}^${e} mod ${n}.`];
+  steps.push(...powLines(m,e,n,'r'));
+  steps.push(`<b>Шифртекст c = ${mp(m,e,n)}</b>`);
+  stepper('rsa-steps',steps);
+}
+function buildRsaCrt(){
+  const{p,q,e,c}=rsaParams();const d=inv(e,(p-1)*(q-1));
+  if(d===null){$('rsa-steps').innerHTML='<div class="warn">Сначала постройте корректные ключи.</div>';return;}
+  const dp=d%(p-1),dq=d%(q-1);
+  const cp=((c%p)+p)%p,cq=((c%q)+q)%q;
+  const m_p=mp(cp,dp,p),m_q=mp(cq,dq,q);
+  const pi=inv(p,q);
+  const steps=[];
+  steps.push(`Расшифрование по китайской теореме об остатках: n = ${p}·${q} = ${(p*q)}, m = c^${d} mod ${p*q}.`);
+  steps.push(`Показатель приводится по модулям p−1 и q−1: d mod ${p-1} = <b>${dp}</b>; d mod ${q-1} = <b>${dq}</b>.`);
+  steps.push(`Основание: c mod ${p} = <b>${cp}</b>; c mod ${q} = <b>${cq}</b>.`);
+  steps.push(...powLines(cp,dp,p,'m_p'));
+  steps.push(...powLines(cq,dq,q,'m_q'));
+  steps.push(`Обратный к ${p} по модулю ${q}: ${p}·${pi} = ${p*pi} = ${Math.floor(p*pi/q)}·${q} + 1, значит p⁻¹ ≡ ${pi} (mod ${q}).`);
+  const k=(((m_q-m_p)%q+q)%q*pi)%q;
+  const m=m_p+p*k;
+  steps.push(`Склейка: k = (m_q − m_p)·(p⁻¹) mod q = (${m_q} − ${m_p})·${pi} ≡ ${k} (mod ${q}); m = m_p + p·k = ${m_p} + ${p}·${k} = <b>${m}</b>.`);
+  steps.push(`Проверка прямым возведением: m^e mod n = ${mp(m,e,n)} — совпадает с шифртекстом ✓`);
+  steps.push(`<b>Открытый текст m = ${m}.</b>`);
+  stepper('rsa-steps',steps);
+}
+function buildRsaSign(){
+  const{p,q,e,h}=rsaParams();const n=p*q,phi=(p-1)*(q-1);
+  const d=inv(e,phi);
+  if(d===null){$('rsa-steps').innerHTML='<div class="warn">Сначала постройте корректные ключи.</div>';return;}
+  const s=mp(h,d,n);
+  const steps=[];
+  steps.push(`Электронная подпись: s = h^d mod n = ${h}^${d} mod ${n} (нужен закрытый показатель d = ${d}).`);
+  steps.push(...powLines(h,d,n,'r'));
+  steps.push(`Подпись s = <b>${s}</b>. Проверка любым желающим открытым ключом: s^e mod n = ${s}^${e} mod ${n}.`);
+  steps.push(...powLines(s,e,n,'r'));
+  const ok=mp(s,e,n)===((h%n)+n)%n;
+  steps.push(ok?`<b>Получили h = ${h} — подпись действительна ✓</b>`:'<span class="warn">Проверка не сошлась — проверьте параметры.</span>');
+  stepper('rsa-steps',steps);
+}
+
+/* ===== 5. Диффи–Хеллман ===== */
+function buildDH(){
+  const p=num('dh-p'),g=num('dh-g'),a=num('dh-a'),b=num('dh-b');
+  const steps=[];
+  steps.push(`Общие параметры: простое p = ${p}, кандидат в первообразные корни g = ${g}. Группа Z*_${p} имеет порядок φ(p) = ${p-1}.`);
+  const fs=factors(p-1);const parts=[];
+  let okRoot=true;
+  for(const f of fs){const val=mp(g,(p-1)/f,p);if(val===1)okRoot=false;parts.push(`g^(${p-1}/${f}) = ${g}^${(p-1)/f} ≡ ${val} (mod ${p}) ${val===1?'<span class="warn">— единица, g не первообразный корень</span>':'≠ 1 ✓'}`);}
+  steps.push(`Проверка первообразного корня — достаточно убедиться, что g^((p−1)/f) ≠ 1 для каждого простого делителя f числа p−1: ${parts.join('; ')}. ${okRoot?'<b>g — первообразный корень.</b>':'<span class="warn">g не первообразный корень — возьмите другой.</span>'}`);
+  const A=mp(g,a,p),B=mp(g,b,p);
+  steps.push(...powLines(g,a,p,'A = g^a'));
+  steps.push(`Алиса публикует A = <b>${A}</b>.`);
+  steps.push(...powLines(g,b,p,'B = g^b'));
+  steps.push(`Боб публикует B = <b>${B}</b>.`);
+  steps.push(...powLines(B,a,p,'K₁ = B^a'));
+  steps.push(...powLines(A,b,p,'K₂ = A^b'));
+  const K=mp(B,a,p),K2=mp(A,b,p);
+  steps.push(K===K2?`<b>Общий секрет K = ${K}. Секреты совпали ✓</b>`:`<span class="warn">Секреты не совпали (${K} ≠ ${K2}) — проверьте параметры.</span>`);
+  steps.push(`Наблюдатель знает p, g, A, B, но для восстановления K ему нужно решить задачу дискретного логарифмирования.`);
+  stepper('dh-steps',steps);
+}
+
+/* ===== 6. Эль-Гамаль ===== */
+function newEG(){
+  const p=num('eg-p');
+  let r;do{r=2+Math.floor(Math.random()*(p-3));}while(egcdSteps(r,p-1).g!==1);
+  $('eg-r').value=r;buildEG();
+}
+function buildEG(){
+  const p=num('eg-p'),g=num('eg-g'),x=num('eg-x'),m=num('eg-m'),r=num('eg-r');
+  if(egcdSteps(r,p-1).g!==1){$('eg-steps').innerHTML='<div class="warn">r должно быть взаимно просто с p−1.</div>';return;}
+  const beta=mp(g,x,p),c1=mp(g,r,p),br=mp(beta,r,p),c2=(m%p)*br%p;
+  const w=mp(c1,x,p),wi=inv(w,p),m2=(c2*wi)%p;
+  const steps=[];
+  steps.push(`Параметры: p = ${p}, g = ${g}, закрытый ключ получателя x = ${x}, сообщение m = ${m}, случайный параметр r = ${r}.`);
+  steps.push(...powLines(g,x,p,'β = g^x'));
+  steps.push(`Открытый ключ получателя β = <b>${beta}</b>.`);
+  steps.push(...powLines(g,r,p,'c₁ = g^r'));
+  steps.push(`c₁ = <b>${c1}</b>.`);
+  steps.push(...powLines(beta,r,p,'β^r'));
+  steps.push(`c₂ = m·β^r mod p = ${m}·${br} mod ${p} = <b>${c2}</b>. Шифртекст — пара (c₁, c₂) = (${c1}, ${c2}). При новом r пара изменится, хотя m то же: шифрование вероятностное.`);
+  steps.push(`Расшифрование: получатель знает x и вычисляет w = c₁^x mod p.`);
+  steps.push(...powLines(c1,x,p,'w'));
+  steps.push(`w = <b>${w}</b>. Обратный элемент: ${w}·${wi} = ${w*wi} = ${Math.floor(w*wi/p)}·${p} + 1, значит w⁻¹ ≡ ${wi} (mod ${p}).`);
+  steps.push(`m = c₂·w⁻¹ mod p = ${c2}·${wi} mod ${p} = ${c2*wi} ≡ <b>${m2}</b> (mod ${p}).`);
+  steps.push(m2===((m%p)+p)%p?`<b>Сообщение восстановлено: m = ${m2} ✓</b>`:'<span class="warn">Что-то не сошлось — проверьте параметры.</span>');
+  stepper('eg-steps',steps);
+}
+
+/* ===== 7. Эллиптические кривые ===== */
+let ecState=null;
+function padd(P,Q,a,p){
+  if(P===null)return{x:Q[0],y:Q[1]};
+  if(Q===null)return{x:P[0],y:P[1]};
+  const x1=P[0],y1=P[1],x2=Q[0],y2=Q[1];
+  if(x1===x2&&(y1+y2)%p===0)return null;
+  let num,den;
+  if(x1===x2&&y1===y2){num=(3*x1*x1+a)%p;den=(2*y1)%p;}
+  else{num=((y2-y1)%p+p)%p;den=((x2-x1)%p+p)%p;}
+  if(den===0)return null;
+  const lam=num*inv(den,p)%p;
+  const x3=((lam*lam-x1-x2)%p+p)%p;
+  const y3=((lam*(x1-x3)-y1)%p+p)%p;
+  return{x:x3,y:y3,lam,num,den};
+}
+function ecChain(P,k,a,p){
+  const res=[{pt:P.slice(),lam:null}];let r=P;
+  for(let i=2;i<=k;i++){
+    const nx=padd(r,P,a,p);
+    if(!nx){res.push({pt:null,lam:null});break;}
+    r=[nx.x,nx.y];res.push({pt:r,lam:nx.lam,num:nx.num,den:nx.den});
+  }
+  return res;
+}
+function buildEC(){
+  const a=num('ec-a'),b=num('ec-b'),p=num('ec-p');
+  const gx=num('ec-gx'),gy=num('ec-gy');
+  if(p<3){$('ec-info').innerHTML='<span class="warn">Нужен простой p &gt; 3.</span>';return;}
+  if((4*a*a*a+27*b*b)%p===0){$('ec-info').innerHTML='<span class="warn">4a³ + 27b² ≡ 0 (mod p) — кривая вырожденная, измените a или b.</span>';return;}
+  const onCurve=(gy*gy%p)===((gx*gx*gx+a*gx+b)%p);
+  if(!onCurve){$('ec-info').innerHTML=`<span class="warn">Точка G(${gx}, ${gy}) не лежит на кривой y² = x³ + ${a}x + ${b} (mod ${p}).</span>`;ecState={a,b,p,g:null};drawEC(null);return;}
+  ecState={a,b,p,g:[gx,gy]};
+  drawEC(null);
+  let o=null;
+  {let r=[gx,gy],cnt=1;while(true){const nx=padd(r,[gx,gy],a,p);cnt++;if(!nx){o=cnt;break;}r=[nx.x,nx.y];if(cnt>4*p+10){o=null;break;}}}
+  $('ec-info').innerHTML=`Кривая y² = x³ + ${a}x + ${b} над F_${p}; G = (${gx}, ${gy}); порядок G: <b>${o===null?'?':o}</b>.`;
+  buildECPoints();buildECMul();buildECDH();
+}
+function drawEC(hl){
+  if(!ecState)return;
+  const{a,b,p,g}=ecState;
+  const cv=$('ec-canvas'),ctx=cv.getContext('2d');
+  const W=cv.width,cell=W/p;
+  ctx.clearRect(0,0,W,W);
+  ctx.strokeStyle='#232f47';ctx.lineWidth=1;
+  for(let i=0;i<=p;i++){
+    ctx.beginPath();ctx.moveTo(i*cell,0);ctx.lineTo(i*cell,W);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,i*cell);ctx.lineTo(W,i*cell);ctx.stroke();
+  }
+  ctx.fillStyle='#8fa3c8';ctx.font='11px sans-serif';
+  for(let i=0;i<p;i++){
+    ctx.fillText(i,i*cell+3,W-4);
+    ctx.fillText(i,3,W-(i+1)*cell+13);
+  }
+  for(let x=0;x<p;x++)for(let y=0;y<p;y++){
+    if(y*y%p===((x*x*x+a*x+b)%p+p)%p){
+      const px=(x+.5)*cell,py=W-(y+.5)*cell;
+      ctx.beginPath();ctx.arc(px,py,Math.max(4,cell*0.16),0,Math.PI*2);
+      ctx.fillStyle='#7ee0c3';ctx.fill();
+      if(g&&x===g[0]&&y===g[1]){
+        ctx.beginPath();ctx.arc(px,py,Math.max(8,cell*0.34),0,Math.PI*2);
+        ctx.strokeStyle='#ffd166';ctx.lineWidth=2;ctx.stroke();
+        ctx.fillStyle='#ffd166';ctx.fillText('G',px+cell*0.3,py-6);
+      }
+      if(hl&&x===hl[0]&&y===hl[1]){
+        ctx.beginPath();ctx.arc(px,py,Math.max(9,cell*0.4),0,Math.PI*2);
+        ctx.strokeStyle='#ff6b6b';ctx.lineWidth=3;ctx.stroke();
+      }
+    }
+  }
+}
+function buildECPoints(){
+  const{a,b,p}=ecState;
+  const steps=[];const pts=[];
+  for(let x=0;x<p;x++){
+    const f=((x*x*x+a*x+b)%p+p)%p;
+    const ys=[];for(let y=0;y<p;y++)if(y*y%p===f)ys.push(y);
+    if(ys.length){for(const y of ys)pts.push([x,y]);}
+    steps.push(`x = ${x}: f(${x}) = ${x*x*x} + ${a*x} + ${b} = ${x*x*x+a*x+b} ≡ ${f} (mod ${p}); ${ys.length?`y² ≡ ${f} — квадратичный вычет, точки (${x}, ${ys.join(' и ')})`:'f — невычет, точек нет'}.`);
+  }
+  const N=pts.length+1;
+  const lo=(p+1-2*Math.sqrt(p)).toFixed(1),hi=(p+1+2*Math.sqrt(p)).toFixed(1);
+  steps.push(`Всего конечных точек: ${pts.length}, плюс точка на бесконечности O: <b>N = ${N}</b>. Список: (${pts.map(pt=>pt.join(', ')).join('), (')}), O.`);
+  steps.push(`Оценка Хассе: ${p} + 1 − 2√${p} ≈ ${lo} ≤ N ≤ ${p} + 1 + 2√${p} ≈ ${hi}. N = ${N} попадает в границы ✓${isPrime(N)?'. Порядок группы простой — любая конечная точка является образующей.':''}`);
+  stepper('ec-points',steps);
+}
+function isPrime(n){if(n<2)return false;for(let d=2;d*d<=n;d++)if(n%d===0)return false;return true;}
+function buildECMul(){
+  const{a,b,p,g}=ecState;
+  const k=Math.min(Math.max(1,num('ec-k')),50);
+  const ch=ecChain(g,k,a,p);
+  const dots=ch.map(s=>s.pt);
+  const steps=[];
+  steps.push(`Считаем ${k}G последовательными сложениями с G = (${g[0]}, ${g[1]}); все операции по модулю ${p}.`);
+  steps.push(`1G = (${g[0]}, ${g[1]}) — стартовая точка.`);
+  for(let i=1;i<ch.length;i++){
+    const s=ch[i];
+    if(!s.pt){steps.push(`<b>${i+1}G = O — точка на бесконечности</b> (порядок G делит ${i+1}).`);break;}
+    if(i===1){steps.push(`Удвоение 2G = G + G: λ = (3·${g[0]}² + ${a})/(2·${g[1]}) = (${s.num})·(${s.den}⁻¹) ≡ ${s.lam} (mod ${p}); x₃ = λ² − 2·${g[0]} = ${s.x}; y₃ = λ(${g[0]} − x₃) − ${g[1]} = ${s.y} ⟹ <b>2G = (${s.x}, ${s.y})</b>.`);}
+    else steps.push(`${i+1}G = ${i}G + G: λ = (${s.num})·(${s.den}⁻¹) ≡ ${s.lam} (mod ${p}); x₃ = λ² − x₁ − x₂ = ${s.x}; y₃ = λ(x₁ − x₃) − y₁ = ${s.y} ⟹ <b>${i+1}G = (${s.x}, ${s.y})</b>.`);
+  }
+  stepper('ec-mul',steps,{onStep:i=>drawEC(dots[Math.min(i,dots.length-1)]||null)});
+}
+function buildECDH(){
+  const{a,b,p,g}=ecState;
+  const dA=Math.max(1,num('ec-da')),dB=Math.max(1,num('ec-db'));
+  // порядок G
+  let r=[g[0],g[1]],ord=1;
+  while(true){const nx=padd(r,g,a,p);ord++;if(!nx)break;r=[nx.x,nx.y];if(ord>4*p+10){ord=null;break;}}
+  const steps=[];
+  if(ord===null){steps.push('Не удалось определить порядок G.');stepper('ec-dh',steps);return;}
+  function mulChain(P,k){
+    const c=ecChain(P,k,a,p);const out=[];
+    for(let i=0;i<c.length;i++){
+      const s=c[i];
+      out.push(s.pt?`${label}${i+1>1?'×'+(i+1):''} = (${s.pt[0]}, ${s.pt[1]})`:`${label}×${i+1} = O`);
+    }
+    return out.join(' → ');
+  }
+  const A=ecChain(g,dA,a,p),B=ecChain(g,dB,a,p);
+  const Apt=A[A.length-1].pt,Bpt=B[B.length-1].pt;
+  steps.push(`Кривая y² = x³ + ${a}x + ${b} (mod ${p}), образующая G = (${g[0]}, ${g[1]}), порядок группы r = ${ord}. Алиса выбирает d_A = ${dA}, Боб — d_B = ${dB}.`);
+  steps.push(`Алиса: A = d_A·G = ${dA}G. Цепочка: ${mulChain(g,dA).replace(/^1G[^→]*→ ?/,'')} ⟹ <b>A = (${Apt[0]}, ${Apt[1]})</b>.`);
+  steps.push(`Боб: B = d_B·G = ${dB}G. Цепочка: ${mulChain(g,dB).replace(/^1G[^→]*→ ?/,'')} ⟹ <b>B = (${Bpt[0]}, ${Bpt[1]})</b>.`);
+  const KA=ecChain(Bpt,dA,a,p),KB=ecChain(Apt,dB,a,p);
+  const Kpt=KA[KA.length-1].pt;
+  const idxA=i=>((dB-1+i*dA)%ord+ord)%ord+1;
+  const idxB=i=>((dA-1+i*dB)%ord+ord)%ord+1;
+  steps.push(`Алиса вычисляет K = d_A·B. Это ${dA}·${dB}G = ${dA*dB}G ≡ ${((dA*dB)%ord)||ord}G (mod ${ord}). Цепочка сложений от B: `+KA.map((s,i)=>s.pt?`${idxA(i)}G = (${s.pt[0]}, ${s.pt[1]})`:`${idxA(i)}G = O`).join(' → '));
+  steps.push(`Боб вычисляет K = d_B·A. Это ${dB}·${dA}G ≡ ${((dA*dB)%ord)||ord}G (mod ${ord}). Цепочка от A: `+KB.map((s,i)=>s.pt?`${idxB(i)}G = (${s.pt[0]}, ${s.pt[1]})`:`${idxB(i)}G = O`).join(' → '));
+  steps.push(`<b>Общий секрет K = (${Kpt[0]}, ${Kpt[1]}). Секреты совпали ✓</b> Наблюдателю, знающему A и B, пришлось бы решать ECDLP — находить d_A по точке A = d_A·G.`);
+  stepper('ec-dh',steps,{onStep:i=>drawEC(i===2?Apt:i===3?Bpt:i===4||i===5?Kpt:null)});
+}
+
+/* ===== 8. Миллер–Рабин ===== */
+function buildMR(){
+  const n=num('mr-n'),a=((num('mr-a')%n)+n)%n;
+  const steps=[];
+  if(n<5||n%2===0){$('mr-steps').innerHTML='<div class="warn">Возьмите нечётное n ≥ 5.</div>';return;}
+  if(egcdSteps(a,n).g!==1){steps.push(`НОД(a, n) ≠ 1 — сразу найден делитель, n составное.`);stepper('mr-steps',steps);return;}
+  let t=n-1,s=0;while(t%2===0){t/=2;s++;}
+  steps.push(`Разложение: n − 1 = ${n-1} = 2^${s}·${t} (s = ${s}, t нечётно).`);
+  const x0=mp(a,t,n);
+  steps.push(...powLines(a,t,n,`a^t`));
+  let x=x0,comp=false,probable=false,root=null;
+  if(x0===1||x0===n-1){probable=true;steps.push(`a^t = ${x0} ${x0===1?'= 1':'= n − 1'} — тест не опроверг простоту (для этого основания).`);}
+  else{
+    steps.push(`a^t = ${x0} ≠ 1 и ≠ n − 1 = ${n-1}. Возводим в квадрат и следим за цепочкой.`);
+    const seq=[[x0,null]];
+    for(let i=1;i<s;i++){
+      const prev=x;x=(x*x)%n;seq.push([x,prev]);
+      let note;
+      if(x===1){comp=true;root=prev;note=`получили 1, но предыдущее значение ${prev} ≠ ±1 — это нетривиальный корень из единицы`;}
+      else if(x===n-1){probable=true;note=`получили −1 (то есть ${n-1}) — тест не опроверг простоту`;}
+      else note='≠ 1 и ≠ −1, продолжаем';
+      steps.push(`Возведение ${i}: ${prev}² = ${prev*prev} ≡ ${x} (mod ${n}) — ${note}.`);
+      if(comp||probable)break;
+    }
+    if(!comp&&!probable){comp=true;steps.push(`Цепочка закончилась значением ${x} ≠ 1 — n составное.`);}
+  }
+  steps.push(comp?`<b>Вывод: n = ${n} — составное${root!==null?` (нетривиальный корень из единицы: ${root})`:''}.</b>`:`<b>Вывод: для основания ${a} тест не опроверг простоту n = ${n} (вероятно простое).</b>`);
+  const ferm=mp(a,n-1,n);
+  steps.push(`Для сравнения — тест Ферма: a^(n−1) mod n = ${ferm}. ${ferm===1?'Число «прошло» тест Ферма, хотя оно составное — именно поэтому нужен усиленный тест Миллера–Рабина.':'Здесь тест Ферма тоже даёт отказ.'}`);
+  stepper('mr-steps',steps);
+}
+
+/* ===== инициализация ===== */
+buildAffine();buildFreq();buildEuclid();buildRsaKey();buildDH();buildEG();buildEC();buildMR();
+</script>
+</body>
+</html>

@@ -99,7 +99,7 @@ canvas{background:#0d1422;border:1px solid #2b3a5a;border-radius:10px;display:bl
     <div class="row">
       <label>a = <input type="number" id="eu-a" value="288"></label>
       <label>b = <input type="number" id="eu-b" value="204"></label>
-      <button class="btn main" onclick="buildEuclid()">Пошагово</button>
+      <button class="btn main" onclick="buildEuclid()">Применить </button>
     </div>
     <div class="note">На каждом шаге видно деление с остатком и накапливаемое представление остатка в виде u·a + v·b (коэффициенты Безу). При НОД = 1 последний шаг даёт обратный элемент.</div>
     <div id="eu-steps"></div>
@@ -136,7 +136,7 @@ canvas{background:#0d1422;border:1px solid #2b3a5a;border-radius:10px;display:bl
       <label>g = <input type="number" id="dh-g" value="2"></label>
       <label>a (Алиса) = <input type="number" id="dh-a" value="3"></label>
       <label>b (Боб) = <input type="number" id="dh-b" value="19"></label>
-      <button class="btn main" onclick="buildDH()">Пошагово</button>
+      <button class="btn main" onclick="buildDH()">Применить </button>
     </div>
     <div class="note">Сначала проверяется, что g — первообразный корень, затем трассируются все возведения в степень.</div>
     <div id="dh-steps"></div>
@@ -153,7 +153,7 @@ canvas{background:#0d1422;border:1px solid #2b3a5a;border-radius:10px;display:bl
       <label>m = <input type="number" id="eg-m" value="14"></label>
       <label>r = <input type="number" id="eg-r" value="7"></label>
       <button class="btn" onclick="newEG()">Случайный r</button>
-      <button class="btn main" onclick="buildEG()">Пошагово</button>
+      <button class="btn main" onclick="buildEG()">Применить </button>
     </div>
     <div class="note">Шифрование вероятностное: при каждом новом r шифртекст (c₁, c₂) меняется при том же сообщении — это видно сразу.</div>
     <div id="eg-steps"></div>
@@ -190,7 +190,7 @@ canvas{background:#0d1422;border:1px solid #2b3a5a;border-radius:10px;display:bl
     <div class="row">
       <label>n = <input type="number" id="mr-n" value="1729"></label>
       <label>основание a = <input type="number" id="mr-a" value="2"></label>
-      <button class="btn main" onclick="buildMR()">Пошагово</button>
+      <button class="btn main" onclick="buildMR()">Применить </button>
     </div>
     <div class="note">Дефолт — задача 5: n = 1729 = 7·13·19, основание 2. Видно нетривиальный корень из единицы.</div>
     <div id="mr-steps"></div>
